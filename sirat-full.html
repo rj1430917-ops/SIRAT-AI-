@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIRAT — AI Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Söhne:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --accent: #c96442;
+  --accent2: #d4a574;
+  --bg: #f5f0e8;
+  --sidebar-bg: #f0ebe0;
+  --chat-bg: #faf8f4;
+  --user-bubble: #e8e0d4;
+  --ai-bubble: #faf8f4;
+  --text: #1a1a1a;
+  --subtext: #666;
+  --border: rgba(0,0,0,0.1);
+  --input-bg: #fff;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; height:100vh; display:flex; flex-direction:column; overflow:hidden; transition:background 0.4s, color 0.4s; }
+.app { display:flex; height:100vh; }
+
+/* SIDEBAR */
+.sidebar { width:260px; min-width:260px; background:var(--sidebar-bg); border-right:1px solid var(--border); display:flex; flex-direction:column; transition:all 0.3s; overflow:hidden; }
+.sidebar.collapsed { width:0; min-width:0; }
+.sidebar-header { padding:20px 16px 14px; border-bottom:1px solid var(--border); }
+.logo-small { font-family:'Orbitron',monospace; font-size:20px; font-weight:900; letter-spacing:6px; color:var(--accent); }
+.logo-sub { font-size:10px; letter-spacing:1px; color:var(--subtext); margin-top:3px; }
+.new-btn { margin-top:12px; width:100%; background:var(--accent); border:none; color:#fff; padding:10px; font-family:'Inter',sans-serif; font-size:13px; font-weight:500; cursor:pointer; transition:all 0.2s; border-radius:8px; }
+.new-btn:hover { background:var(--accent2); }
+.history-title { padding:14px 16px 6px; font-size:11px; letter-spacing:1px; color:var(--subtext); text-transform:uppercase; font-weight:500; }
+.history-list { flex:1; overflow-y:auto; padding:0 8px 8px; }
+.history-list::-webkit-scrollbar { width:3px; }
+.history-list::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+.hist-item { padding:9px 10px; border-radius:8px; cursor:pointer; font-size:13px; color:var(--subtext); transition:all 0.2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:8px; }
+.hist-item:hover { background:rgba(0,0,0,0.05); color:var(--text); }
+.hist-item.active { background:rgba(201,100,66,0.1); color:var(--accent); }
+.hist-item .del-btn { margin-left:auto; opacity:0; font-size:11px; color:#999; transition:opacity 0.2s; flex-shrink:0; background:none; border:none; cursor:pointer; }
+.hist-item:hover .del-btn { opacity:1; }
+.sidebar-footer { padding:12px 14px; border-top:1px solid var(--border); display:flex; gap:8px; }
+.icon-btn { flex:1; background:transparent; border:1px solid var(--border); color:var(--subtext); padding:8px; cursor:pointer; border-radius:8px; font-size:15px; transition:all 0.2s; text-align:center; }
+.icon-btn:hover { background:rgba(0,0,0,0.05); color:var(--accent); border-color:var(--accent); }
+
+/* MAIN */
+.main { flex:1; display:flex; flex-direction:column; overflow:hidden; background:var(--chat-bg); }
+
+/* TOPBAR */
+.topbar { padding:12px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; background:var(--chat-bg); }
+.toggle-sidebar { background:none; border:none; color:var(--subtext); font-size:18px; cursor:pointer; padding:4px 8px; border-radius:8px; transition:color 0.2s; }
+.toggle-sidebar:hover { color:var(--accent); background:rgba(0,0,0,0.05); }
+.top-title { font-family:'Orbitron',monospace; font-size:14px; letter-spacing:4px; color:var(--accent); flex:1; font-weight:700; }
+.status-wrap { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--subtext); }
+.status-dot { width:7px; height:7px; border-radius:50%; background:#22c55e; box-shadow:0 0 6px #22c55e; animation:pulse 2s infinite; }
+.lang-select { background:var(--input-bg); border:1px solid var(--border); color:var(--text); padding:5px 10px; font-family:'Inter',sans-serif; font-size:12px; border-radius:8px; cursor:pointer; outline:none; }
+
+/* CHAT */
+#chat { flex:1; overflow-y:auto; padding:24px 20px; display:flex; flex-direction:column; gap:20px; scroll-behavior:smooth; }
+#chat::-webkit-scrollbar { width:4px; }
+#chat::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+/* Messages — Claude style */
+.message { display:flex; gap:12px; max-width:800px; width:100%; margin:0 auto; animation:slideIn 0.3s ease; }
+.message.user { flex-direction:row-reverse; }
+.avatar { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:'Orbitron',monospace; font-size:9px; font-weight:900; flex-shrink:0; margin-top:2px; }
+.message.sirat .avatar { background:var(--accent); color:#fff; }
+.message.user .avatar { background:var(--user-bubble); color:var(--text); font-size:11px; }
+.msg-content { flex:1; }
+.bubble { padding:14px 18px; font-size:15px; line-height:1.75; border-radius:18px; }
+.message.sirat .bubble { background:var(--ai-bubble); color:var(--text); border-radius:4px 18px 18px 18px; border:1px solid var(--border); }
+.message.user .bubble { background:var(--user-bubble); color:var(--text); border-radius:18px 4px 18px 18px; }
+.msg-actions { display:flex; gap:6px; margin-top:6px; padding-left:2px; opacity:0; transition:opacity 0.2s; }
+.message:hover .msg-actions { opacity:1; }
+.act-btn { background:none; border:none; color:var(--subtext); padding:3px 8px; font-size:12px; cursor:pointer; border-radius:6px; transition:all 0.2s; }
+.act-btn:hover { background:rgba(0,0,0,0.06); color:var(--accent); }
+
+/* Typing */
+.typing { display:flex; gap:4px; align-items:center; padding:4px 2px; }
+.typing span { width:7px; height:7px; border-radius:50%; background:var(--accent); opacity:0.4; animation:bounce 1.2s infinite; }
+.typing span:nth-child(2) { animation-delay:0.2s; }
+.typing span:nth-child(3) { animation-delay:0.4s; }
+
+/* Code */
+pre { background:#1e1e2e; border-radius:10px; padding:16px; margin:10px 0; overflow-x:auto; font-size:13px; line-height:1.6; border:1px solid rgba(255,255,255,0.05); }
+code { font-family:'Courier New',monospace; font-size:13px; }
+pre code { color:#cdd6f4; }
+:not(pre) > code { background:rgba(0,0,0,0.07); padding:2px 6px; border-radius:4px; color:var(--accent); font-size:13px; }
+strong { font-weight:600; color:var(--text); }
+h2,h3,h4 { margin:10px 0 6px; font-weight:600; }
+ul,ol { padding-left:20px; margin:6px 0; }
+li { margin:3px 0; }
+hr { border:none; border-top:1px solid var(--border); margin:12px 0; }
+
+/* WELCOME SCREEN */
+.welcome { text-align:center; margin:auto; padding:40px 20px; display:flex; flex-direction:column; align-items:center; }
+.sirat-letters { display:flex; gap:4px; justify-content:center; margin-bottom:20px; }
+.letter { font-family:'Orbitron',monospace; font-size:60px; font-weight:900; color:var(--accent); opacity:0; transform:translateY(20px); animation:letterPop 0.5s forwards; line-height:1; }
+.letter:nth-child(1) { animation-delay:0.1s; }
+.letter:nth-child(2) { animation-delay:0.3s; }
+.letter:nth-child(3) { animation-delay:0.5s; }
+.letter:nth-child(4) { animation-delay:0.7s; }
+.letter:nth-child(5) { animation-delay:0.9s; }
+@keyframes letterPop { to { opacity:1; transform:translateY(0); } }
+.welcome-text { font-size:18px; color:var(--subtext); font-weight:300; letter-spacing:1px; animation:fadeInUp 0.6s 1.2s both; }
+.sugs { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:28px; max-width:600px; animation:fadeInUp 0.6s 1.5s both; }
+.sug { background:var(--input-bg); border:1px solid var(--border); color:var(--text); padding:10px 18px; font-family:'Inter',sans-serif; font-size:13px; cursor:pointer; border-radius:12px; transition:all 0.2s; font-weight:400; }
+.sug:hover { border-color:var(--accent); color:var(--accent); background:rgba(201,100,66,0.05); transform:translateY(-1px); box-shadow:var(--shadow); }
+@keyframes fadeInUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+/* INPUT */
+.input-area { padding:12px 20px 20px; background:var(--chat-bg); border-top:1px solid var(--border); }
+.input-outer { max-width:800px; margin:0 auto; }
+.input-wrap { display:flex; gap:10px; align-items:flex-end; background:var(--input-bg); border:1.5px solid var(--border); border-radius:16px; padding:8px 8px 8px 16px; transition:border-color 0.3s, box-shadow 0.3s; box-shadow:var(--shadow); }
+.input-wrap:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px rgba(201,100,66,0.1); }
+#userInput { flex:1; background:none; border:none; outline:none; color:var(--text); font-family:'Inter',sans-serif; font-size:15px; resize:none; max-height:150px; line-height:1.6; padding:6px 0; }
+#userInput::placeholder { color:#aaa; }
+.input-btns { display:flex; gap:6px; align-items:center; flex-shrink:0; }
+.mic-btn { background:none; border:none; color:#aaa; width:36px; height:36px; border-radius:50%; cursor:pointer; font-size:16px; transition:all 0.2s; display:flex; align-items:center; justify-content:center; }
+.mic-btn:hover { color:var(--accent); background:rgba(201,100,66,0.08); }
+.mic-btn.recording { color:#ef4444; animation:pulse 1s infinite; }
+.send-btn { background:var(--accent); border:none; color:#fff; width:36px; height:36px; border-radius:50%; cursor:pointer; font-size:18px; transition:all 0.2s; display:flex; align-items:center; justify-content:center; }
+.send-btn:hover { background:var(--accent2); transform:scale(1.05); }
+.input-footer { font-size:11px; color:#bbb; text-align:center; margin-top:8px; }
+
+/* COLOR PICKER MODAL */
+.color-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:1000; align-items:center; justify-content:center; }
+.color-modal.open { display:flex; }
+.color-box { background:var(--input-bg); border-radius:16px; padding:28px; width:320px; box-shadow:0 20px 60px rgba(0,0,0,0.2); }
+.color-box h3 { font-size:16px; font-weight:600; margin-bottom:6px; color:var(--text); }
+.color-box p { font-size:12px; color:var(--subtext); margin-bottom:20px; }
+.color-presets { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px; }
+.preset { width:36px; height:36px; border-radius:50%; cursor:pointer; border:2px solid transparent; transition:all 0.2s; }
+.preset:hover, .preset.active { border-color:#fff; box-shadow:0 0 0 2px var(--accent); transform:scale(1.1); }
+.color-row { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+.color-row label { font-size:13px; color:var(--subtext); width:100px; }
+.color-row input[type=color] { width:44px; height:32px; border:none; border-radius:8px; cursor:pointer; background:none; }
+.color-row input[type=color]::-webkit-color-swatch { border-radius:6px; border:1px solid var(--border); }
+.modal-btns { display:flex; gap:8px; }
+.modal-btn { flex:1; padding:10px; border-radius:10px; border:none; cursor:pointer; font-size:13px; font-weight:500; transition:all 0.2s; }
+.modal-btn.apply { background:var(--accent); color:#fff; }
+.modal-btn.apply:hover { background:var(--accent2); }
+.modal-btn.cancel { background:var(--border); color:var(--text); }
+
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.5} }
+@keyframes slideIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes bounce { 0%,60%,100%{transform:translateY(0);opacity:0.4} 30%{transform:translateY(-5px);opacity:1} }
+</style>
+</head>
+<body>
+
+<!-- Color Picker Modal -->
+<div class="color-modal" id="colorModal">
+  <div class="color-box">
+    <h3>🎨 Apna Color Choose Karo</h3>
+    <p>SIRAT ka rang apni marzi se set karo</p>
+    <div class="color-presets">
+      <div class="preset" style="background:#c96442" onclick="applyPreset('#c96442','#d4a574','#f5f0e8')" title="Warm Sand"></div>
+      <div class="preset" style="background:#2563eb" onclick="applyPreset('#2563eb','#60a5fa','#f0f4ff')" title="Ocean Blue"></div>
+      <div class="preset" style="background:#16a34a" onclick="applyPreset('#16a34a','#4ade80','#f0faf4')" title="Forest Green"></div>
+      <div class="preset" style="background:#7c3aed" onclick="applyPreset('#7c3aed','#a78bfa','#f5f0ff')" title="Royal Purple"></div>
+      <div class="preset" style="background:#e11d48" onclick="applyPreset('#e11d48','#fb7185','#fff0f3')" title="Rose Red"></div>
+      <div class="preset" style="background:#0891b2" onclick="applyPreset('#0891b2','#22d3ee','#f0f9ff')" title="Sky Cyan"></div>
+      <div class="preset" style="background:#d97706" onclick="applyPreset('#d97706','#fbbf24','#fffbf0')" title="Golden"></div>
+      <div class="preset" style="background:#111827" onclick="applyPreset('#111827','#374151','#0f0f0f')" title="Dark Mode"></div>
+    </div>
+    <div class="color-row">
+      <label>Main Color</label>
+      <input type="color" id="c1" value="#c96442">
+    </div>
+    <div class="color-row">
+      <label>Accent Color</label>
+      <input type="color" id="c2" value="#d4a574">
+    </div>
+    <div class="color-row">
+      <label>Background</label>
+      <input type="color" id="c3" value="#f5f0e8">
+    </div>
+    <div class="modal-btns">
+      <button class="modal-btn cancel" onclick="closeColor()">Cancel</button>
+      <button class="modal-btn apply" onclick="applyColors()">Apply ✓</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-small">SIRAT</div>
+      <div class="logo-sub">Your AI Assistant</div>
+      <button class="new-btn" onclick="newChat()">+ New Chat</button>
+    </div>
+    <div class="history-title">Recent Chats</div>
+    <div class="history-list" id="histList"></div>
+    <div class="sidebar-footer">
+      <button class="icon-btn" title="Change Color" onclick="openColor()">🎨</button>
+      <button class="icon-btn" title="Clear History" onclick="clearHistory()">🗑️</button>
+      <button class="icon-btn" title="About SIRAT" onclick="aboutSirat()">ℹ️</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+      <div class="top-title">SIRAT</div>
+      <select class="lang-select" id="langSelect" onchange="setLang()">
+        <option value="auto">🌍 Auto</option>
+        <option value="en">🇺🇸 English</option>
+        <option value="hi">🇮🇳 Hindi</option>
+        <option value="ur">🇵🇰 Urdu</option>
+        <option value="ar">🇸🇦 Arabic</option>
+        <option value="fr">🇫🇷 French</option>
+        <option value="es">🇪🇸 Spanish</option>
+        <option value="de">🇩🇪 German</option>
+        <option value="zh">🇨🇳 Chinese</option>
+        <option value="ja">🇯🇵 Japanese</option>
+        <option value="ru">🇷🇺 Russian</option>
+        <option value="tr">🇹🇷 Turkish</option>
+        <option value="bn">🇧🇩 Bengali</option>
+        <option value="pa">🇮🇳 Punjabi</option>
+      </select>
+      <div class="status-wrap">
+        <div class="status-dot"></div>
+        <span>Online</span>
+      </div>
+    </div>
+
+    <div id="chat">
+      <div class="welcome" id="welcome">
+        <div class="sirat-letters">
+          <span class="letter">S</span>
+          <span class="letter">I</span>
+          <span class="letter">R</span>
+          <span class="letter">A</span>
+          <span class="letter">T</span>
+        </div>
+        <div class="welcome-text">Welcome to SIRAT</div>
+        <div class="sugs">
+          <button class="sug" onclick="suggest('Aap kaun hain aur kya kar sakte hain?')">Apna parichay do 👋</button>
+          <button class="sug" onclick="suggest('Mujhe aaj kuch naya sikhao.')">Kuch sikhao 📚</button>
+          <button class="sug" onclick="suggest('Meri zindagi ke baare mein guidance do.')">Life Guidance 🌟</button>
+          <button class="sug" onclick="suggest('Write a Python code for a calculator.')">Code likho 💻</button>
+          <button class="sug" onclick="suggest('Mujhe ek motivational quote do.')">Motivate karo 💪</button>
+          <button class="sug" onclick="suggest('اردو میں بات کریں')">اردو میں بات کریں</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-outer">
+        <div class="input-wrap">
+          <textarea id="userInput" placeholder="SIRAT se kuch bhi poochho..." rows="1" oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+          <div class="input-btns">
+            <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice Input">🎙️</button>
+            <button class="send-btn" onclick="sendMessage()">↑</button>
+          </div>
+        </div>
+        <div class="input-footer">SIRAT · Enter to send · Shift+Enter for new line</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = "https://api.anthropic.com/v1/messages";
+let chats = JSON.parse(localStorage.getItem('sirat_chats2') || '{}');
+let currentChatId = null;
+let messages = [];
+let selectedLang = 'auto';
+let recognition = null;
+let isRecording = false;
+
+// Load saved colors
+const savedColors = JSON.parse(localStorage.getItem('sirat_colors') || '{}');
+if (savedColors.c1) applyPreset(savedColors.c1, savedColors.c2, savedColors.c3, true);
+
+const SYSTEM = `You are SIRAT — a highly intelligent, warm, and knowledgeable AI assistant.
+
+YOUR RESPONSE STYLE (CRITICAL — follow exactly):
+- Write in flowing, natural paragraphs like a thoughtful human expert
+- Use markdown naturally: **bold** for key terms, bullet points only when listing items, code blocks for code
+- Be conversational yet precise — like Claude AI
+- For explanations: write in paragraphs, not bullet point dumps
+- For code: always use proper code blocks with language labels
+- For lists: use them only when content is genuinely list-like
+- Keep responses focused and appropriately sized — not too short, not padded
+- Sound warm, confident, and genuinely helpful
+
+LANGUAGE RULE (CRITICAL): Always detect the user's language and respond in that exact same language. Hindi → Hindi. Urdu → Urdu. Hinglish → Hinglish. Never switch unless asked.
+
+ABILITIES:
+- Deep knowledge across all subjects: science, history, math, technology, culture, religion, philosophy
+- Code in any programming language
+- Life guidance, career advice, emotional support
+- Creative writing: stories, poems, essays in any language
+- Translation between languages
+- Step-by-step problem solving
+
+Do NOT engage in sexual, harmful, or illegal content.`;
+
+function getLangInstruction() {
+  const m = {
+    'hi': 'IMPORTANT: Respond ONLY in Hindi (Devanagari script).',
+    'ur': 'IMPORTANT: Respond ONLY in Urdu.',
+    'ar': 'IMPORTANT: Respond ONLY in Arabic.',
+    'fr': 'IMPORTANT: Respond ONLY in French.',
+    'es': 'IMPORTANT: Respond ONLY in Spanish.',
+    'de': 'IMPORTANT: Respond ONLY in German.',
+    'zh': 'IMPORTANT: Respond ONLY in Chinese (Simplified).',
+    'ja': 'IMPORTANT: Respond ONLY in Japanese.',
+    'ru': 'IMPORTANT: Respond ONLY in Russian.',
+    'bn': 'IMPORTANT: Respond ONLY in Bengali.',
+    'pa': 'IMPORTANT: Respond ONLY in Punjabi.',
+    'tr': 'IMPORTANT: Respond ONLY in Turkish.',
+    'en': 'IMPORTANT: Respond ONLY in English.'
+  };
+  return SYSTEM + (m[selectedLang] ? '\n\n' + m[selectedLang] : '');
+}
+
+function setLang() { selectedLang = document.getElementById('langSelect').value; }
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 150) + 'px'; }
+function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+function suggest(text) { document.getElementById('userInput').value = text; sendMessage(); }
+
+function openColor() { document.getElementById('colorModal').classList.add('open'); }
+function closeColor() { document.getElementById('colorModal').classList.remove('open'); }
+
+function applyPreset(c1, c2, bg, noSave) {
+  document.getElementById('c1').value = c1;
+  document.getElementById('c2').value = c2;
+  document.getElementById('c3').value = bg;
+  document.documentElement.style.setProperty('--accent', c1);
+  document.documentElement.style.setProperty('--accent2', c2);
+  document.documentElement.style.setProperty('--bg', bg);
+  document.documentElement.style.setProperty('--sidebar-bg', bg);
+  document.documentElement.style.setProperty('--chat-bg', bg === '#0f0f0f' ? '#111' : bg);
+  if (bg === '#0f0f0f') {
+    document.documentElement.style.setProperty('--text', '#e5e5e5');
+    document.documentElement.style.setProperty('--subtext', '#888');
+    document.documentElement.style.setProperty('--border', 'rgba(255,255,255,0.1)');
+    document.documentElement.style.setProperty('--input-bg', '#1a1a1a');
+    document.documentElement.style.setProperty('--user-bubble', '#2a2a2a');
+    document.documentElement.style.setProperty('--ai-bubble', '#1a1a1a');
+  } else {
+    document.documentElement.style.setProperty('--text', '#1a1a1a');
+    document.documentElement.style.setProperty('--subtext', '#666');
+    document.documentElement.style.setProperty('--border', 'rgba(0,0,0,0.1)');
+    document.documentElement.style.setProperty('--input-bg', '#fff');
+    document.documentElement.style.setProperty('--user-bubble', '#e8e0d4');
+    document.documentElement.style.setProperty('--ai-bubble', bg);
+  }
+  if (!noSave) localStorage.setItem('sirat_colors', JSON.stringify({ c1, c2, c3: bg }));
+}
+
+function applyColors() {
+  const c1 = document.getElementById('c1').value;
+  const c2 = document.getElementById('c2').value;
+  const bg = document.getElementById('c3').value;
+  applyPreset(c1, c2, bg);
+  closeColor();
+}
+
+function newChat() {
+  if (messages.length > 0) saveCurrentChat();
+  currentChatId = 'chat_' + Date.now();
+  messages = [];
+  document.getElementById('chat').innerHTML = `<div class="welcome" id="welcome">
+    <div class="sirat-letters">
+      <span class="letter">S</span><span class="letter">I</span><span class="letter">R</span><span class="letter">A</span><span class="letter">T</span>
+    </div>
+    <div class="welcome-text">Welcome to SIRAT</div>
+    <div class="sugs">
+      <button class="sug" onclick="suggest('Kya aap meri madad kar sakte hain?')">Madad karo 🙏</button>
+      <button class="sug" onclick="suggest('Ek interesting fact batao.')">Interesting Fact 🤯</button>
+      <button class="sug" onclick="suggest('Aaj ka motivation do.')">Motivation 💪</button>
+      <button class="sug" onclick="suggest('Mera code fix karo.')">Code Fix 🔧</button>
+    </div></div>`;
+}
+
+function saveCurrentChat() {
+  if (!currentChatId || messages.length === 0) return;
+  const first = messages[0]?.content || 'Chat';
+  chats[currentChatId] = { title: first.slice(0, 42) + (first.length > 42 ? '...' : ''), messages: [...messages], time: Date.now() };
+  localStorage.setItem('sirat_chats2', JSON.stringify(chats));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('histList');
+  const sorted = Object.entries(chats).sort((a, b) => b[1].time - a[1].time);
+  list.innerHTML = sorted.map(([id, c]) => `
+    <div class="hist-item ${id === currentChatId ? 'active' : ''}" onclick="loadChat('${id}')">
+      💬 ${escHtml(c.title)}
+      <button class="del-btn" onclick="event.stopPropagation();deleteChat('${id}')">✕</button>
+    </div>`).join('');
+}
+
+function loadChat(id) {
+  if (currentChatId && currentChatId !== id && messages.length > 0) saveCurrentChat();
+  currentChatId = id;
+  messages = chats[id].messages || [];
+  const chat = document.getElementById('chat');
+  chat.innerHTML = '';
+  messages.forEach(m => renderMessage(m.role === 'assistant' ? 'sirat' : 'user', m.content, false));
+  renderHistory();
+}
+
+function deleteChat(id) {
+  delete chats[id];
+  localStorage.setItem('sirat_chats2', JSON.stringify(chats));
+  if (currentChatId === id) newChat();
+  renderHistory();
+}
+
+function clearHistory() {
+  if (confirm('Sab chat history delete karein?')) { chats = {}; localStorage.setItem('sirat_chats2', '{}'); newChat(); renderHistory(); }
+}
+
+function aboutSirat() { suggest('Tell me about yourself — all your features, capabilities, and languages you support.'); }
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+  if (!currentChatId) currentChatId = 'chat_' + Date.now();
+  input.value = ''; input.style.height = 'auto';
+  renderMessage('user', text, true);
+  messages.push({ role: 'user', content: text });
+  const typingId = addTyping();
+  try {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: getLangInstruction(), messages }) });
+    const data = await res.json();
+    removeTyping(typingId);
+    const reply = data.content?.map(b => b.text || '').join('') || 'Kuch error hua. Dobara try karein.';
+    messages.push({ role: 'assistant', content: reply });
+    renderMessage('sirat', reply, true);
+    saveCurrentChat();
+  } catch (err) {
+    removeTyping(typingId);
+    renderMessage('sirat', 'Connection error. Please check your internet.', true);
+  }
+}
+
+function renderMessage(role, text, animate) {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  if (!animate) div.style.animation = 'none';
+  const initials = role === 'sirat' ? 'S' : 'U';
+  div.innerHTML = `
+    <div class="avatar">${initials}</div>
+    <div class="msg-content">
+      <div class="bubble">${formatText(text)}</div>
+      <div class="msg-actions">
+        <button class="act-btn" onclick="copyMsg(this)">📋 Copy</button>
+        ${role === 'sirat' ? `<button class="act-btn" onclick="speakMsg(this,'${encodeURIComponent(text.slice(0,500))}')">🔊 Speak</button>` : ''}
+        ${role === 'sirat' ? `<button class="act-btn" onclick="regenerate()">🔄 Retry</button>` : ''}
+      </div>
+    </div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function formatText(t) {
+  t = t.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, lang, code) => `<pre><code class="lang-${lang}">${escHtml(code.trim())}</code></pre>`);
+  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+  t = t.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/\*(.*?)\*/g, '<em>$1</em>');
+  t = t.replace(/^### (.*)/gm, '<h4>$1</h4>');
+  t = t.replace(/^## (.*)/gm, '<h3>$1</h3>');
+  t = t.replace(/^# (.*)/gm, '<h2>$1</h2>');
+  t = t.replace(/^[-•] (.*)/gm, '<li>$1</li>');
+  t = t.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>');
+  t = t.replace(/---/g, '<hr>');
+  t = t.replace(/\n\n/g, '</p><p>');
+  t = t.replace(/\n/g, '<br>');
+  return `<p>${t}</p>`;
+}
+
+function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+function copyMsg(btn) {
+  const text = btn.closest('.msg-content').querySelector('.bubble').innerText;
+  navigator.clipboard.writeText(text).then(() => { btn.textContent = '✅ Copied!'; setTimeout(() => btn.textContent = '📋 Copy', 2000); });
+}
+
+function speakMsg(btn, encoded) {
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(decodeURIComponent(encoded));
+  window.speechSynthesis.speak(u);
+  btn.textContent = '🔊 Speaking...';
+  u.onend = () => btn.textContent = '🔊 Speak';
+}
+
+async function regenerate() {
+  if (messages.length < 2) return;
+  messages.pop();
+  const chat = document.getElementById('chat');
+  const siratMsgs = chat.querySelectorAll('.message.sirat');
+  siratMsgs[siratMsgs.length - 1]?.remove();
+  const typingId = addTyping();
+  try {
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: getLangInstruction(), messages }) });
+    const data = await res.json();
+    removeTyping(typingId);
+    const reply = data.content?.map(b => b.text || '').join('') || 'Error.';
+    messages.push({ role: 'assistant', content: reply });
+    renderMessage('sirat', reply, true);
+    saveCurrentChat();
+  } catch { removeTyping(typingId); }
+}
+
+function addTyping() {
+  const chat = document.getElementById('chat');
+  const id = 't' + Date.now();
+  const div = document.createElement('div');
+  div.className = 'message sirat'; div.id = id;
+  div.innerHTML = `<div class="avatar">S</div><div class="msg-content"><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div></div>`;
+  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) { document.getElementById(id)?.remove(); }
+
+function toggleMic() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) { alert('Voice input: Chrome browser use karein!'); return; }
+  if (isRecording) { recognition.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.continuous = false; recognition.interimResults = false;
+  const lm = { hi: 'hi-IN', ur: 'ur-PK', ar: 'ar-SA', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', zh: 'zh-CN', ja: 'ja-JP', ru: 'ru-RU', bn: 'bn-BD', pa: 'pa-IN', tr: 'tr-TR', en: 'en-US' };
+  recognition.lang = lm[selectedLang] || 'en-US';
+  recognition.onstart = () => { isRecording = true; document.getElementById('micBtn').classList.add('recording'); document.getElementById('micBtn').textContent = '⏹️'; };
+  recognition.onresult = (e) => { const t = e.results[0][0].transcript; document.getElementById('userInput').value = t; autoResize(document.getElementById('userInput')); };
+  recognition.onend = () => { isRecording = false; document.getElementById('micBtn').classList.remove('recording'); document.getElementById('micBtn').textContent = '🎙️'; };
+  recognition.start();
+}
+
+// Init
+renderHistory();
+if (Object.keys(chats).length === 0) currentChatId = 'chat_' + Date.now();
+</script>
+</body>
+</html>
